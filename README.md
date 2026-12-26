@@ -101,6 +101,7 @@ A documentação interativa fica em `http://localhost:8000/docs`.
 |-|-|-|
 | `lat`, `lon` | obrigatórios | Coordenada em graus decimais (WGS84, a mesma do GPS). |
 | `raio_km` | opcional, padrão `0` | Margem em km. Com `0`, testa só se o ponto está dentro do polígono. |
+| `fonte` | opcional | `defesacivil` ou `inmet` para trazer só uma fonte. Sem ele, traz as duas. `fontes` e `atualizado_em` passam a considerar só a fonte escolhida, e a resposta é `503` se ela nunca respondeu. |
 
 - **`alertas`:** ordenados por severidade (maior primeiro) e depois por início. Lista vazia significa nenhum alerta.
 - **`fontes`:** horário do último sucesso de cada fonte. `null` indica que a fonte nunca conseguiu ser consultada.

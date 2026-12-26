@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 
@@ -93,17 +94,22 @@ def create_app(
         lat: float = Query(ge=-90, le=90),
         lon: float = Query(ge=-180, le=180),
         raio_km: float = Query(0, ge=0),
+        fonte: Literal["defesacivil", "inmet"] | None = None,
     ):
         coletor: Coletor = request.app.state.coletor
         if not await coletor.garantir_dados():
             raise HTTPException(503, "nenhuma fonte disponível")
         coletor.disparar_se_vencido()
         st, momento = coletor.status(), agora()
-        fontes = {f: st.get(f, {}).get("ultimo_sucesso") for f in FONTES}
+        fontes = {f: st.get(f, {}).get("ultimo_sucesso") for f in FONTES if fonte in (None, f)}
+        if not any(fontes.values()):
+            raise HTTPException(503, f"fonte {fonte} indisponível")
         return {
             "atualizado_em": _iso(min(d for d in fontes.values() if d)),
             "fontes": {f: _iso(d) for f, d in fontes.items()},
-            "alertas": [_alerta(a, momento) for a in coletor.consultar(lat, lon, raio_km)],
+            "alertas": [
+                _alerta(a, momento) for a in coletor.consultar(lat, lon, raio_km) if fonte in (None, a.fonte)
+            ],
         }
 
     @app.get("/municipios")

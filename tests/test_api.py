@@ -89,3 +89,23 @@ def test_auth(tmp_path, respostas):
 def test_sem_auth(tmp_path, respostas):
     with cliente(tmp_path, respostas) as c:
         assert c.get("/status").status_code == 200
+
+
+def test_filtro_fonte(tmp_path, respostas):
+    with cliente(tmp_path, respostas) as c:
+        dc = c.get("/alertas", params={**RS, "fonte": "defesacivil"}).json()
+        inmet = c.get("/alertas", params={**RS, "fonte": "inmet"}).json()
+        assert c.get("/alertas", params={**RS, "fonte": "x"}).status_code == 422
+    assert [a["id"] for a in dc["alertas"]] == ["defesacivil:205888/2026"]
+    assert dc["fontes"] == {"defesacivil": "2026-12-26T07:00:00-03:00"}
+    assert inmet["alertas"] == []
+    assert inmet["fontes"] == {"inmet": "2026-12-26T07:00:00-03:00"}
+
+
+def test_filtro_fonte_indisponivel(tmp_path, respostas):
+    from alerta_clima.coleta import URL_INMET
+
+    respostas[URL_INMET] = OSError("off")
+    with cliente(tmp_path, respostas) as c:
+        assert c.get("/alertas", params={**RS, "fonte": "inmet"}).status_code == 503
+        assert c.get("/alertas", params={**RS, "fonte": "defesacivil"}).status_code == 200
