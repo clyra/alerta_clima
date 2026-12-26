@@ -72,6 +72,7 @@ Por variáveis de ambiente (no Docker, pelo `.env`):
 | `CACHE_TTL` | `900` | Segundos até os dados serem considerados velhos e uma nova atualização ser disparada. |
 | `DB_PATH` | `/data/alerta_clima.db` | Caminho do SQLite. |
 | `HTTP_TIMEOUT` | `60` | Timeout, em segundos, de cada requisição às fontes. |
+| `PORT` | `8000` | Porta em que a API escuta. |
 | `API_TOKENS` | *(vazio)* | Tokens de acesso. **Vazio = API aberta**, sem autenticação. |
 
 ### Autenticação
