@@ -1,43 +1,14 @@
 import asyncio
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
 from alerta_clima.coleta import URL_DEFESACIVIL, URL_INMET, Coletor
 from alerta_clima.store import Store
-from helpers import BRT
-from datetime import datetime
+from helpers import BRT, L73, L74, FakeFetcher
 
 AGORA = datetime(2026, 12, 26, 7, 0, tzinfo=BRT)  # alerta 205888 (RS) vigente até 08:00
-L74 = "https://apiprevmet3.inmet.gov.br/avisos/rss/56874"
-L73 = "https://apiprevmet3.inmet.gov.br/avisos/rss/56873"
 PONTO_RS = (-29.8, -55.5)
-
-
-class FakeFetcher:
-    def __init__(self, respostas):
-        self.respostas = respostas
-        self.chamadas = []
-        self.liberar = None  # asyncio.Event opcional para segurar respostas
-
-    async def get(self, url):
-        self.chamadas.append(url)
-        if self.liberar is not None:
-            await self.liberar.wait()
-        r = self.respostas[url]
-        if isinstance(r, Exception):
-            raise r
-        return r
-
-
-@pytest.fixture
-def respostas(fixture_bytes):
-    return {
-        URL_DEFESACIVIL: fixture_bytes("defesacivil.xml"),
-        URL_INMET: fixture_bytes("inmet_rss.xml"),
-        L74: fixture_bytes("inmet_56874.xml"),
-        L73: fixture_bytes("inmet_56873.xml"),
-    }
 
 
 class Relogio:
