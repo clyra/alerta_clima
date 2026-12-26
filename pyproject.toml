@@ -1,0 +1,31 @@
+[project]
+name = "alerta-clima"
+version = "0.1.0"
+description = "API de alertas da Defesa Civil e do INMET"
+readme = "README.md"
+authors = [
+    { name = "Christian Lyra", email = "poplyra@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.5",
+    "httpx>=0.29.0",
+    "lxml>=6.2.1",
+    "shapely>=2.2.0",
+    "tzdata>=2026.6",
+    "uvicorn>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
