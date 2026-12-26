@@ -39,6 +39,8 @@ GET /alertas?lat=-29.8&lon=-55.5
 - **Vigência:** são mostrados os alertas que estão no último download da fonte, ainda não expiraram e não foram cancelados. Alertas futuros também entram, com a data de início. Quando sai uma atualização de um alerta (`Update`), ela substitui o original e aparece com ID novo.
 - **Falhas:** se uma fonte falhar, a API continua respondendo com os últimos dados que tem e informa a falha no `/status`.
 
+As decisões de projeto e o porquê de cada uma estão em [`docs/decisoes.md`](docs/decisoes.md).
+
 ## Rodando
 
 ### Docker (recomendado)
@@ -167,6 +169,34 @@ recorder:
 ```
 
 **Sobre o `scan_interval`:** 300 s é suficiente. A API responde com os dados guardados e busca as fontes no máximo a cada `CACHE_TTL`, ou seja, consultar mais vezes não sobrecarrega a Defesa Civil nem o INMET.
+
+### Automação: controlar o ritmo de atualização
+
+A API não se atualiza sozinha num horário fixo: o ritmo é você quem define (veja [decisões](docs/decisoes.md#1-sem-atualização-periódica-própria-quem-consulta-define-o-ritmo)). No exemplo abaixo, a atualização acontece a cada 10 minutos das 7h às 22h e a cada hora durante a noite. Para isso, use um `CACHE_TTL` maior que o maior intervalo, por exemplo `CACHE_TTL=7200`. Senão, a API também atualiza sozinha a cada 15 minutos quando o sensor consulta.
+
+```yaml
+rest_command:
+  alerta_clima_atualizar:
+    url: http://IP_DO_SERVIDOR:8000/atualizar
+    method: post
+    headers:
+      Authorization: !secret alerta_clima_auth
+    timeout: 60
+
+automation:
+  - alias: Atualizar alertas clima
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    conditions:
+      - condition: template
+        value_template: "{{ 7 <= now().hour < 22 or now().minute < 10 }}"
+    actions:
+      - action: rest_command.alerta_clima_atualizar
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.alertas_clima
+```
 
 ### Automação: avisar quando surgir um alerta novo
 
