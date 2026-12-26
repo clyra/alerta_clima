@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -9,6 +10,7 @@ from alerta_clima.modelo import Alerta
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 BRT = ZoneInfo("America/Sao_Paulo")
+log = logging.getLogger("alerta_clima.fontes")
 
 
 def parse_defesacivil(xml: bytes) -> list[Alerta]:
@@ -20,7 +22,10 @@ def parse_defesacivil(xml: bytes) -> list[Alerta]:
         alert = entry.find(f"{ATOM}content/{NS}alert")
         if alert is None or alert.findtext(NS + "status") != "Actual":
             continue
-        alertas.append(parse_cap(alert, "defesacivil", ""))
+        try:
+            alertas.append(parse_cap(alert, "defesacivil", ""))
+        except Exception as e:  # uma entrada ruim não derruba o feed
+            log.warning("entrada da Defesa Civil ignorada (%s): %s: %s", alert.findtext(NS + "identifier"), type(e).__name__, e)
     return alertas
 
 
@@ -45,11 +50,20 @@ def parse_inmet_rss(xml: bytes) -> list[ItemInmet]:
     itens = []
     for item in canal.findall("item"):
         link = (item.findtext("link") or "").strip()
-        tabela = lxml.html.fromstring(item.findtext("description") or "<table/>")
-        linhas = {th.text_content().strip(): th.getnext().text_content() for th in tabela.iter("th") if th.getnext() is not None}
-        itens.append(ItemInmet(link.rstrip("/").rsplit("/", 1)[-1], link, _data_rss(linhas["Início"]), _data_rss(linhas["Fim"])))
+        try:
+            tabela = lxml.html.fromstring(item.findtext("description") or "<table/>")
+            linhas = {th.text_content().strip(): th.getnext().text_content() for th in tabela.iter("th") if th.getnext() is not None}
+            itens.append(ItemInmet(link.rstrip("/").rsplit("/", 1)[-1], link, _data_rss(linhas["Início"]), _data_rss(linhas["Fim"])))
+        except Exception as e:  # um item ruim não derruba o feed
+            log.warning("item do RSS do INMET ignorado (%s): %s: %s", link, type(e).__name__, e)
     return itens
 
 
-def parse_inmet_detalhe(xml: bytes, link: str) -> Alerta:
-    return parse_cap(parse_xml(xml), "inmet", link)
+def parse_inmet_detalhe(xml: bytes, link: str) -> Alerta | None:
+    """None para alertas que não são reais (status Test, Exercise etc.)."""
+    raiz = parse_xml(xml)
+    if raiz.tag != NS + "alert":
+        raise ValueError(f"esperado <alert> CAP, veio {raiz.tag}")
+    if raiz.findtext(NS + "status") != "Actual":
+        return None
+    return parse_cap(raiz, "inmet", link)

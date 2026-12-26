@@ -78,7 +78,7 @@ Matching por lugar: considerados (A) só código IBGE — perde alertas só com 
 
 ### Atualização
 
-- Disparo: consulta a `/alertas` quando `agora - última atualização bem-sucedida > CACHE_TTL` → agenda atualização **em segundo plano** e responde já com o que está no banco.
+- Disparo: consulta a `/alertas` quando `agora - última tentativa > CACHE_TTL` em alguma fonte (tentativa, não sucesso: fonte fora do ar é tentada de novo a cada `CACHE_TTL`, não a cada consulta) → agenda atualização **em segundo plano** e responde já com o que está no banco.
 - Banco vazio (nenhuma fonte jamais teve sucesso): a consulta **espera** a atualização. Se ela falhar para as duas fontes → **503** (nunca `200` com lista vazia: "sem alertas" quando não sabemos nada seria uma resposta enganosa). *(decisão de design)*
 - Estado é **por fonte**. Se uma fonte nunca teve sucesso mas a outra sim, a consulta não espera: responde com o que há e indica a fonte ausente em `fontes` (ver resposta de `/alertas`). *(decisão de design)*
 - `POST /atualizar`: força a atualização e **espera** terminar; devolve o mesmo conteúdo de `/status`.

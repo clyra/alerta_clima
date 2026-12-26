@@ -81,7 +81,7 @@ class Coletor:
         try:
             itens = parse_inmet_rss(await self._fetcher.get(URL_INMET))
             gravado = await asyncio.to_thread(self._store.rss_gravado, "inmet")
-            anteriores = await asyncio.to_thread(self._store.alertas_por_chave, "inmet")
+            anteriores = await asyncio.to_thread(self._store.alertas_por_chave, "inmet", [i.numero for i in itens])
             alertas: dict[str, Alerta | None] = {}
             rss: dict[str, tuple[datetime, datetime]] = {}
             limite = asyncio.Semaphore(DETALHES_EM_PARALELO)
@@ -94,7 +94,10 @@ class Coletor:
                 try:
                     async with limite:
                         detalhe = await self._fetcher.get(item.link)
-                    alertas[n], rss[n] = parse_inmet_detalhe(detalhe, item.link), (item.inicio, item.fim)
+                    alerta = parse_inmet_detalhe(detalhe, item.link)
+                    if alerta is None:  # aviso de teste/exercício: não grava
+                        return
+                    alertas[n], rss[n] = alerta, (item.inicio, item.fim)
                 except Exception as e:
                     log.warning("falha no detalhe INMET %s: %s", n, _erro(e))
                     if n in anteriores:  # mantém a versão anterior; Início/Fim antigos forçam nova tentativa
@@ -113,8 +116,8 @@ class Coletor:
         agora = self._agora()
         indice = {}
         for fonte in FONTES:
-            presentes, todos = self._store.alertas(fonte)
-            indice[fonte] = [(a, Area.de(a.poligonos)) for a in vigentes(presentes, todos, agora)]
+            presentes, referenciados = self._store.alertas(fonte)
+            indice[fonte] = [(a, Area.de(a.poligonos)) for a in vigentes(presentes, referenciados, agora)]
         self._indice = indice
 
     def disparar_se_vencido(self) -> None:
@@ -136,7 +139,7 @@ class Coletor:
 
     def consultar(self, lat: float, lon: float, raio_km: float) -> list[Alerta]:
         casados = [a for itens in self._indice.values() for a, area in itens if area.casa(lat, lon, raio_km)]
-        return vigentes(casados, [], self._agora())
+        return vigentes(casados, set(), self._agora())
 
     def vigentes_por_fonte(self) -> dict[str, int]:
         agora = self._agora()

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS alertas (
     presente INTEGER NOT NULL,
     rss_inicio TEXT,
     rss_fim TEXT,
+    refs TEXT,
     PRIMARY KEY (fonte, chave)
 );
 CREATE TABLE IF NOT EXISTS fontes (
@@ -70,13 +71,15 @@ class Store:
             for chave, alerta in alertas.items():
                 ini, fim = rss.get(chave, (None, None))
                 c.execute(
-                    """INSERT INTO alertas (fonte, chave, dados, presente, rss_inicio, rss_fim)
-                       VALUES (?, ?, ?, 1, ?, ?)
+                    """INSERT INTO alertas (fonte, chave, dados, presente, rss_inicio, rss_fim, refs)
+                       VALUES (?, ?, ?, 1, ?, ?, ?)
                        ON CONFLICT (fonte, chave) DO UPDATE SET
                          dados = COALESCE(excluded.dados, dados), presente = 1,
-                         rss_inicio = excluded.rss_inicio, rss_fim = excluded.rss_fim""",
+                         rss_inicio = excluded.rss_inicio, rss_fim = excluded.rss_fim,
+                         refs = COALESCE(excluded.refs, refs)""",
                     (fonte, chave, _para_json(alerta) if alerta else None,
-                     ini.isoformat() if ini else None, fim.isoformat() if fim else None),
+                     ini.isoformat() if ini else None, fim.isoformat() if fim else None,
+                     json.dumps(alerta.references) if alerta and alerta.references else None),
                 )
             q = quando.isoformat()
             c.execute(
@@ -95,17 +98,25 @@ class Store:
                 (fonte, quando.isoformat(), erro),
             )
 
-    def alertas(self, fonte: str) -> tuple[list[Alerta], list[Alerta]]:
+    def alertas(self, fonte: str) -> tuple[list[Alerta], set[tuple[str, str]]]:
+        """(alertas presentes no último download, (fonte, identifier) referenciados por qualquer alerta gravado).
+
+        Só os presentes são carregados inteiros: o histórico cresce sem limite."""
+        with closing(self._conn()) as c:
+            presentes = c.execute(
+                "SELECT dados FROM alertas WHERE fonte = ? AND presente = 1 AND dados IS NOT NULL ORDER BY chave", (fonte,)
+            ).fetchall()
+            refs = c.execute("SELECT refs FROM alertas WHERE fonte = ? AND refs IS NOT NULL", (fonte,)).fetchall()
+        return [_de_json(d) for (d,) in presentes], {(fonte, r) for (j,) in refs for r in json.loads(j)}
+
+    def alertas_por_chave(self, fonte: str, chaves: list[str]) -> dict[str, Alerta]:
+        if not chaves:
+            return {}
         with closing(self._conn()) as c:
             linhas = c.execute(
-                "SELECT dados, presente FROM alertas WHERE fonte = ? AND dados IS NOT NULL ORDER BY chave", (fonte,)
+                f"SELECT chave, dados FROM alertas WHERE fonte = ? AND dados IS NOT NULL AND chave IN ({','.join('?' * len(chaves))})",
+                (fonte, *chaves),
             ).fetchall()
-        todos = [(_de_json(d), p) for d, p in linhas]
-        return [a for a, p in todos if p], [a for a, _ in todos]
-
-    def alertas_por_chave(self, fonte: str) -> dict[str, Alerta]:
-        with closing(self._conn()) as c:
-            linhas = c.execute("SELECT chave, dados FROM alertas WHERE fonte = ? AND dados IS NOT NULL", (fonte,)).fetchall()
         return {k: _de_json(d) for k, d in linhas}
 
     def rss_gravado(self, fonte: str) -> dict[str, tuple[datetime, datetime, bool]]:

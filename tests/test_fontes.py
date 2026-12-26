@@ -81,3 +81,23 @@ def test_inmet_detalhe(fixture_bytes):
 def test_xml_invalido(parser, xml):
     with pytest.raises(ValueError):
         parser(xml) if parser is not parse_inmet_detalhe else parser(xml, "x")
+
+
+def test_entrada_corrompida_nao_derruba_feed(fixture_bytes):
+    xml = fixture_bytes("defesacivil.xml").replace(b"<polygon>-29.395,-56.774", b"<polygon>-29.0 -29.395,-56.774", 1)
+    assert sorted(a.identifier for a in parse_defesacivil(xml)) == ["205911/2026", "205952/2026"]
+
+
+def test_item_rss_corrompido_ignorado(fixture_bytes):
+    xml = fixture_bytes("inmet_rss.xml").replace("Início".encode(), b"Comeco", 1)
+    assert [i.numero for i in parse_inmet_rss(xml)] == ["56873"]
+
+
+def test_data_sem_fuso_vira_brt():
+    a = parse_cap(etree.fromstring(CAP_UPDATE.replace(b"2026-12-26T08:00:00-03:00", b"2026-12-26T08:00:00")), "defesacivil", "")
+    assert a.fim == datetime(2026, 12, 26, 8, 0, tzinfo=BRT)
+
+
+def test_inmet_detalhe_teste_ignorado(fixture_bytes):
+    xml = fixture_bytes("inmet_56874.xml").replace(b"<status>Actual</status>", b"<status>Test</status>")
+    assert parse_inmet_detalhe(xml, "x") is None

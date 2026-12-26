@@ -1,10 +1,12 @@
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from lxml import etree
 
 from alerta_clima.modelo import Alerta
 
 NS = "{urn:oasis:names:tc:emergency:cap:1.2}"
+BRT = ZoneInfo("America/Sao_Paulo")
 
 
 def parse_xml(xml: bytes) -> etree._Element:
@@ -23,7 +25,10 @@ def parse_poligono(texto: str) -> list[tuple[float, float]]:
 
 
 def _data(texto: str | None) -> datetime | None:
-    return datetime.fromisoformat(texto) if texto else None
+    if not texto:
+        return None
+    d = datetime.fromisoformat(texto)
+    return d if d.tzinfo else d.replace(tzinfo=BRT)  # CAP exige fuso; sem ele, assume Brasília
 
 
 def parse_cap(alert: etree._Element, fonte: str, link: str) -> Alerta:
